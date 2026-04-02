@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no, user-scalable=yes">
+    <title>AutoScan Experts – Mobile Shop Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body { background: #f8f9fa; }
+        .navbar-brand img { max-height: 40px; }
+        .card-header { font-weight: 600; cursor: pointer; }
+        .signature-canvas {
+            border: 1px solid #ccc;
+            background: white;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 500 / 150;
+            touch-action: none;
+        }
+        .print-doc {
+            max-width: 800px;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #eee;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.15);
+            font-family: 'Helvetica Neue', 'Helvetica', Arial, sans-serif;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        table td, table th { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        .total { font-weight: bold; }
+        @media (max-width: 768px) {
+            .line-item-row .form-control, .line-item-row .form-check {
+                margin-bottom: 8px;
+            }
+            .btn-sm {
+                padding: 0.4rem 0.8rem;
+                font-size: 0.9rem;
+            }
+        }
+        @media print {
+            .no-print { display: none; }
+            .print-doc { border: 0; box-shadow: none; padding: 0; margin: 0; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark no-print">
+    <div class="container">
+        <a class="navbar-brand" href="#">
+            <span id="brandLogoPreview"></span>
+            AutoScan Experts
+        </a>
+        <div>
+            <button class="btn btn-outline-light btn-sm" onclick="resetAllData()">Reset Data</button>
+        </div>
+    </div>
+</nav>
+
+<div class="container mt-3">
+    <!-- Company Settings (collapsible) -->
+    <div class="card mb-3 no-print">
+        <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#companySettings">
+            <span>⚙️ Company Settings</span>
+            <i class="bi bi-chevron-down"></i>
+        </div>
+        <div id="companySettings" class="collapse">
+            <div class="card-body">
+                <form id="settingsForm" class="row g-2">
+                    <div class="col-12 col-md-3"><label>Name</label><input type="text" class="form-control" name="name" id="companyName"></div>
+                    <div class="col-12 col-md-3"><label>Address</label><input class="form-control" name="address" id="companyAddress"></div>
+                    <div class="col-12 col-md-2"><label>Phone</label><input class="form-control" name="phone" id="companyPhone"></div>
+                    <div class="col-12 col-md-2"><label>Email</label><input class="form-control" name="email" id="companyEmail"></div>
+                    <div class="col-12 col-md-1"><label>Tax %</label><input type="number" step="0.01" class="form-control" name="taxRate" id="companyTaxRate"></div>
+                    <div class="col-12 col-md-1"><label>Logo</label><input type="file" class="form-control" id="logoUpload" accept="image/*"></div>
+                    <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Save Settings</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Form -->
+    <div class="card mb-3">
+        <div class="card-header bg-primary text-white">📝 New Job – Fill Details</div>
+        <div class="card-body">
+            <!-- Customer -->
+            <div class="mb-3">
+                <label class="form-label">Customer</label>
+                <div class="row">
+                    <div class="col-8">
+                        <select id="customerSelect" class="form-select" onchange="loadCustomerDetails()">
+                            <option value="">-- Select existing customer --</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <button class="btn btn-outline-primary w-100" type="button" onclick="clearCustomerForm()">New</button>
+                    </div>
+                </div>
+            </div>
+            <div id="customerFields">
+                <div class="row">
+                    <div class="col-12 mb-2"><input type="text" id="custName" class="form-control" placeholder="Customer Name *"></div>
+                    <div class="col-12 mb-2"><input type="text" id="custPhone" class="form-control" placeholder="Phone"></div>
+                    <div class="col-12 mb-2"><input type="email" id="custEmail" class="form-control" placeholder="Email"></div>
+                    <div class="col-12 mb-2"><textarea id="custAddress" class="form-control" placeholder="Address" rows="1"></textarea></div>
+                </div>
+            </div>
+
+            <!-- Vehicle -->
+            <div class="mt-3">
+                <label class="form-label">Vehicle</label>
+                <div class="row">
+                    <div class="col-12 mb-2">
+                        <div class="input-group">
+                            <input type="text" id="vin" class="form-control" placeholder="VIN (17 characters)" autocomplete="off">
+                            <button class="btn btn-primary" type="button" id="decodeVinBtn">Decode</button>
+                        </div>
+                        <small id="vinStatus" class="text-muted"></small>
+                    </div>
+                    <div class="col-12 mb-2"><input type="text" id="licensePlate" class="form-control" placeholder="License Plate"></div>
+                    <div class="col-12 mb-2"><input type="number" id="odometer" class="form-control" placeholder="Odometer"></div>
+                </div>
+                <div class="row">
+                    <div class="col-6 mb-2"><input type="number" id="year" class="form-control" placeholder="Year"></div>
+                    <div class="col-6 mb-2"><input type="text" id="make" class="form-control" placeholder="Make"></div>
+                    <div class="col-6 mb-2"><input type="text" id="model" class="form-control" placeholder="Model"></div>
+                    <div class="col-6 mb-2"><input type="text" id="color" class="form-control" placeholder="Color"></div>
+                </div>
+            </div>
+
+            <!-- Line Items (mobile‑friendly) -->
+            <div class="mt-3">
+                <label class="form-label">Line Items</label>
+                <div id="lineItemsContainer"></div>
+                <button class="btn btn-sm btn-secondary mt-1" type="button" onclick="addLineItem()">+ Add Line Item</button>
+            </div>
+
+            <!-- Notes & Signature -->
+            <div class="mt-3">
+                <label class="form-label">Customer Notes / Instructions</label>
+                <textarea id="customerNotes" class="form-control" rows="2" placeholder="e.g., Please check engine light, leave keys in dropbox..."></textarea>
+            </div>
+            <div class="mt-3">
+                <label class="form-label">Customer Signature</label>
+                <div class="border rounded p-2 bg-light">
+                    <canvas id="signatureCanvas" class="signature-canvas" width="500" height="150" style="width:100%; height:auto;"></canvas>
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="clearSignature()">Clear Signature</button>
+                        <small class="text-muted ms-2">Sign with finger</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Totals -->
+            <div class="alert alert-secondary mt-3">
+                <strong>Taxable Subtotal:</strong> $<span id="taxableSubtotal">0.00</span><br>
+                <strong>Non‑Taxable Subtotal:</strong> $<span id="nonTaxableSubtotal">0.00</span><br>
+                <strong>Tax (</strong><span id="taxRateDisplay">8.25</span>%<strong>):</strong> $<span id="quoteTax">0.00</span><br>
+                <strong>Total:</strong> $<span id="quoteTotal">0.00</span>
+            </div>
+
+            <!-- Three Creation Buttons (full width on mobile) -->
+            <div class="d-flex flex-column gap-2 justify-content-center">
+                <button class="btn btn-outline-primary" onclick="createQuoteOnly()">📝 Create Quote Only</button>
+                <button class="btn btn-outline-success" onclick="showWorkOrderModal()">🔧 Create Work Order (from Quote)</button>
+                <button class="btn btn-outline-info" onclick="showInvoiceModal()">📄 Create Invoice (from Work Order)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Area -->
+    <div id="resultArea" style="display: none;">
+        <div class="card mb-3">
+            <div class="card-header bg-info text-white">✅ Document Created</div>
+            <div class="card-body" id="resultDisplay"></div>
+        </div>
+    </div>
+
+    <!-- Recent Documents Tabs -->
+    <div class="card no-print">
+        <div class="card-header bg-dark text-white">📋 Recent Documents</div>
+        <div class="card-body">
+            <ul class="nav nav-tabs" id="docTabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" id="quotes-tab" data-bs-toggle="tab" data-bs-target="#quotes">Quotes</button></li>
+                <li class="nav-item"><button class="nav-link" id="workorders-tab" data-bs-toggle="tab" data-bs-target="#workorders">Work Orders</button></li>
+                <li class="nav-item"><button class="nav-link" id="invoices-tab" data-bs-toggle="tab" data-bs-target="#invoices">Invoices</button></li>
+            </ul>
+            <div class="tab-content mt-3">
+                <div class="tab-pane fade show active" id="quotes">Loading...</div>
+                <div class="tab-pane fade" id="workorders">Loading...</div>
+                <div class="tab-pane fade" id="invoices">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals for creation -->
+<div class="modal fade" id="workOrderModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Create Work Order</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><select id="quoteForWorkOrder" class="form-select"></select></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="createWorkOrderFromSelected()">Create</button></div></div></div></div>
+<div class="modal fade" id="invoiceModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Create Invoice</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><select id="workOrderForInvoice" class="form-select"></select></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="createInvoiceFromSelected()">Create</button></div></div></div></div>
+
+<!-- Edit Modals (same as before) -->
+<div class="modal fade" id="editQuoteModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5>Edit Quote</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="editQuoteBody"></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="saveQuoteEditBtn">Save</button></div></div></div></div>
+<div class="modal fade" id="editWorkOrderModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5>Edit Work Order</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="editWorkOrderBody"></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="saveWorkOrderEditBtn">Save</button></div></div></div></div>
+<div class="modal fade" id="editInvoiceModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5>Edit Invoice</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="editInvoiceBody"></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" id="saveInvoiceEditBtn">Save</button></div></div></div></div>
+
+<script>
+    // ---------- Data Models (identical to previous version) ----------
+    let db = {
+        company: {
+            name: "AutoScan Experts",
+            address: "4980 Evans Ave, Fremont, CA 94536",
+            phone: "510 750 0443",
+            email: "info@autoscanexperts.com",
+            logoDataUrl: "",
+            taxRate: 8.25
+        },
+        customers: [],
+        vehicles: [],
+        quotes: [],
+        workOrders: [],
+        invoices: [],
+        transactions: [],
+        nextId: { customer:1, vehicle:1, quote:1, workOrder:1, invoice:5000, transaction:1 }
+    };
+
+    let lineItems = [];
+    let signatureDataUrl = "";
+
+    // ---------- Signature Pad (mobile compatible) ----------
+    let canvas = null, ctx = null;
+    let drawing = false;
+
+    function initSignaturePad() {
+        canvas = document.getElementById("signatureCanvas");
+        if (!canvas) return;
+        ctx = canvas.getContext("2d");
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#000";
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        signatureDataUrl = canvas.toDataURL();
+
+        function startDrawing(e) {
+            drawing = true;
+            const pos = getMousePos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+        function draw(e) {
+            if (!drawing) return;
+            e.preventDefault();
+            const pos = getMousePos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+        function stopDrawing() {
+            drawing = false;
+            ctx.beginPath();
+            signatureDataUrl = canvas.toDataURL();
+        }
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clientX, clientY;
+            if (e.touches) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            let x = (clientX - rect.left) * scaleX;
+            let y = (clientY - rect.top) * scaleY;
+            x = Math.min(Math.max(0, x), canvas.width);
+            y = Math.min(Math.max(0, y), canvas.height);
+            return { x, y };
+        }
+        canvas.addEventListener("mousedown", startDrawing);
+        canvas.addEventListener("mousemove", draw);
+        canvas.addEventListener("mouseup", stopDrawing);
+        canvas.addEventListener("mouseleave", stopDrawing);
+        canvas.addEventListener("touchstart", startDrawing);
+        canvas.addEventListener("touchmove", draw);
+        canvas.addEventListener("touchend", stopDrawing);
+        canvas.addEventListener("touchcancel", stopDrawing);
+    }
+
+    function clearSignature() {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        signatureDataUrl = canvas.toDataURL();
+    }
+
+    // ---------- Load/Save ----------
+    function loadData() {
+        const saved = localStorage.getItem("autoscan_final");
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                db = { ...db, ...parsed };
+                db.customers = db.customers || [];
+                db.vehicles = db.vehicles || [];
+                db.quotes = db.quotes || [];
+                db.workOrders = db.workOrders || [];
+                db.invoices = db.invoices || [];
+                db.transactions = db.transactions || [];
+                db.nextId = db.nextId || { customer:1, vehicle:1, quote:1, workOrder:1, invoice:5000, transaction:1 };
+                if (db.invoices.length === 0 && db.nextId.invoice < 5000) db.nextId.invoice = 5000;
+            } catch(e) { console.warn(e); }
+        }
+        if (db.customers.length === 0) seedDemoData();
+        updateCompanyUI();
+        refreshCustomerDropdown();
+        renderLineItemsUI();
+        updateTotals();
+        renderRecentDocuments();
+        initSignaturePad();
+    }
+    function saveData() {
+        localStorage.setItem("autoscan_final", JSON.stringify(db));
+        refreshCustomerDropdown();
+        renderRecentDocuments();
+    }
+
+    function seedDemoData() {
+        const cust = { id:1, name:"Demo Customer", phone:"555-0000", email:"demo@example.com", address:"123 Demo St" };
+        db.customers.push(cust);
+        db.nextId.customer = 2;
+        saveData();
+    }
+
+    // UI Helpers (same as before, but mobile adjustments in HTML)
+    function updateCompanyUI() {
+        document.getElementById("companyName").value = db.company.name;
+        document.getElementById("companyAddress").value = db.company.address;
+        document.getElementById("companyPhone").value = db.company.phone;
+        document.getElementById("companyEmail").value = db.company.email;
+        document.getElementById("companyTaxRate").value = db.company.taxRate;
+        document.getElementById("taxRateDisplay").innerText = db.company.taxRate;
+        const logoPreview = document.getElementById("brandLogoPreview");
+        if (logoPreview && db.company.logoDataUrl) {
+            logoPreview.innerHTML = `<img src="${db.company.logoDataUrl}" height="30" class="me-2">`;
+        } else if (logoPreview) {
+            logoPreview.innerHTML = "";
+        }
+    }
+
+    function refreshCustomerDropdown() {
+        const select = document.getElementById("customerSelect");
+        const currentVal = select.value;
+        select.innerHTML = '<option value="">-- Select existing customer --</option>';
+        db.customers.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.id;
+            opt.textContent = c.name;
+            select.appendChild(opt);
+        });
+        if (currentVal && db.customers.some(c=>c.id==currentVal)) select.value = currentVal;
+        else select.value = "";
+        loadCustomerDetails();
+    }
+
+    function loadCustomerDetails() {
+        const custId = document.getElementById("customerSelect").value;
+        if (!custId) {
+            document.getElementById("custName").value = "";
+            document.getElementById("custPhone").value = "";
+            document.getElementById("custEmail").value = "";
+            document.getElementById("custAddress").value = "";
+            return;
+        }
+        const cust = db.customers.find(c => c.id == custId);
+        if (cust) {
+            document.getElementById("custName").value = cust.name;
+            document.getElementById("custPhone").value = cust.phone || "";
+            document.getElementById("custEmail").value = cust.email || "";
+            document.getElementById("custAddress").value = cust.address || "";
+        }
+    }
+
+    function clearCustomerForm() {
+        document.getElementById("customerSelect").value = "";
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        document.getElementById("custEmail").value = "";
+        document.getElementById("custAddress").value = "";
+    }
+
+    // VIN Decode
+    let vinTimeout = null;
+    function setupVinAutoDecode() {
+        const vinInput = document.getElementById("vin");
+        vinInput.addEventListener("input", function() {
+            const vin = vinInput.value.trim().toUpperCase();
+            const statusSpan = document.getElementById("vinStatus");
+            if (vin.length === 17) {
+                if (vinTimeout) clearTimeout(vinTimeout);
+                vinTimeout = setTimeout(() => decodeVinAutomatically(vin), 500);
+            } else {
+                statusSpan.innerHTML = "";
+            }
+        });
+    }
+
+    async function decodeVinAutomatically(vin) {
+        const statusSpan = document.getElementById("vinStatus");
+        statusSpan.innerHTML = 'Decoding...';
+        try {
+            const resp = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${vin}?format=json`);
+            const data = await resp.json();
+            if (data.Results && data.Results[0].ErrorCode === '0') {
+                const r = data.Results[0];
+                document.getElementById("year").value = r.ModelYear || '';
+                document.getElementById("make").value = r.Make || '';
+                document.getElementById("model").value = r.Model || '';
+                statusSpan.innerHTML = '<span class="text-success">Decoded!</span>';
+                setTimeout(() => statusSpan.innerHTML = '', 2000);
+            } else {
+                statusSpan.innerHTML = '<span class="text-danger">VIN not found</span>';
+            }
+        } catch(e) {
+            statusSpan.innerHTML = '<span class="text-danger">API error</span>';
+        }
+    }
+
+    async function decodeVinButton() {
+        const vin = document.getElementById("vin").value.trim().toUpperCase();
+        if (vin.length < 11) {
+            document.getElementById("vinStatus").innerHTML = '<span class="text-warning">Enter at least 11 characters</span>';
+            return;
+        }
+        await decodeVinAutomatically(vin);
+    }
+
+    // ---------- Line Items (mobile‑friendly layout) ----------
+    function renderLineItemsUI() {
+        const container = document.getElementById("lineItemsContainer");
+        if (!container) return;
+        container.innerHTML = "";
+        lineItems.forEach((item, idx) => {
+            const row = document.createElement("div");
+            row.className = "mb-2 p-2 border rounded";
+            row.innerHTML = `
+                <div class="row g-2">
+                    <div class="col-12"><input type="text" class="form-control" placeholder="Description" value="${escapeHtml(item.description)}" onchange="updateLineItem(${idx}, 'desc', this.value)"></div>
+                    <div class="col-6"><input type="number" class="form-control" placeholder="Qty" value="${item.quantity}" onchange="updateLineItem(${idx}, 'qty', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" placeholder="Price" value="${item.unitPrice}" onchange="updateLineItem(${idx}, 'price', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" placeholder="Cost" value="${item.cost}" onchange="updateLineItem(${idx}, 'cost', this.value)"></div>
+                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" ${item.taxable !== false ? 'checked' : ''} onchange="updateLineItem(${idx}, 'taxable', this.checked)"><label class="form-check-label">Taxable</label></div></div>
+                    <div class="col-2"><button class="btn btn-sm btn-danger w-100" onclick="removeLineItem(${idx})">✖</button></div>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+        updateTotals();
+    }
+
+    function addLineItem() {
+        lineItems.push({ description: "", quantity: 1, unitPrice: 0, cost: 0, taxable: true });
+        renderLineItemsUI();
+    }
+    function updateLineItem(idx, field, value) {
+        if (field === 'desc') lineItems[idx].description = value;
+        else if (field === 'qty') lineItems[idx].quantity = parseFloat(value) || 0;
+        else if (field === 'price') lineItems[idx].unitPrice = parseFloat(value) || 0;
+        else if (field === 'cost') lineItems[idx].cost = parseFloat(value) || 0;
+        else if (field === 'taxable') lineItems[idx].taxable = value;
+        updateTotals();
+    }
+    function removeLineItem(idx) {
+        lineItems.splice(idx, 1);
+        renderLineItemsUI();
+    }
+    function updateTotals() {
+        let taxableSubtotal = 0, nonTaxableSubtotal = 0;
+        for (let item of lineItems) {
+            const lineTotal = item.quantity * item.unitPrice;
+            if (item.taxable !== false) taxableSubtotal += lineTotal;
+            else nonTaxableSubtotal += lineTotal;
+        }
+        const tax = taxableSubtotal * (db.company.taxRate / 100);
+        const total = taxableSubtotal + nonTaxableSubtotal + tax;
+        document.getElementById("taxableSubtotal").innerText = taxableSubtotal.toFixed(2);
+        document.getElementById("nonTaxableSubtotal").innerText = nonTaxableSubtotal.toFixed(2);
+        document.getElementById("quoteTax").innerText = tax.toFixed(2);
+        document.getElementById("quoteTotal").innerText = total.toFixed(2);
+    }
+
+    // Create Quote Only (same as before)
+    function getCurrentCustomerAndVehicle() {
+        const custName = document.getElementById("custName").value.trim();
+        if (!custName) throw new Error("Customer name is required");
+        const vin = document.getElementById("vin").value.trim();
+        if (!vin) throw new Error("VIN is required");
+        const validItems = lineItems.filter(item => item.description.trim() !== "" && item.quantity > 0 && item.unitPrice > 0);
+        if (validItems.length === 0) throw new Error("Add at least one valid line item");
+
+        let customerId = document.getElementById("customerSelect").value;
+        if (!customerId) {
+            const newCust = {
+                id: db.nextId.customer++,
+                name: custName,
+                phone: document.getElementById("custPhone").value,
+                email: document.getElementById("custEmail").value,
+                address: document.getElementById("custAddress").value
+            };
+            db.customers.push(newCust);
+            customerId = newCust.id;
+        } else {
+            const existing = db.customers.find(c => c.id == customerId);
+            if (existing) {
+                existing.name = custName;
+                existing.phone = document.getElementById("custPhone").value;
+                existing.email = document.getElementById("custEmail").value;
+                existing.address = document.getElementById("custAddress").value;
+            }
+        }
+
+        const newVehicle = {
+            id: db.nextId.vehicle++,
+            customerId: parseInt(customerId),
+            vin: vin,
+            year: parseInt(document.getElementById("year").value) || null,
+            make: document.getElementById("make").value,
+            model: document.getElementById("model").value,
+            licensePlate: document.getElementById("licensePlate").value,
+            odometer: parseInt(document.getElementById("odometer").value) || null,
+            color: document.getElementById("color").value,
+            engine: ""
+        };
+        db.vehicles.push(newVehicle);
+        return { vehicleId: newVehicle.id, lineItems: validItems };
+    }
+
+    function createQuoteOnly() {
+        try {
+            const { vehicleId, lineItems: validItems } = getCurrentCustomerAndVehicle();
+            const notes = document.getElementById("customerNotes").value;
+            const signature = signatureDataUrl || "";
+
+            let taxableSubtotal = 0, nonTaxableSubtotal = 0;
+            for (let item of validItems) {
+                const lineTotal = item.quantity * item.unitPrice;
+                if (item.taxable !== false) taxableSubtotal += lineTotal;
+                else nonTaxableSubtotal += lineTotal;
+            }
+            const tax = taxableSubtotal * (db.company.taxRate / 100);
+            const total = taxableSubtotal + nonTaxableSubtotal + tax;
+
+            const quote = {
+                id: db.nextId.quote++,
+                vehicleId: vehicleId,
+                status: "draft",
+                notes: notes,
+                signatureDataUrl: signature,
+                lineItems: validItems.map(item => ({ ...item })),
+                createdAt: new Date().toISOString(),
+                taxableSubtotal: taxableSubtotal,
+                nonTaxableSubtotal: nonTaxableSubtotal,
+                tax: tax,
+                total: total
+            };
+            db.quotes.push(quote);
+            saveData();
+            clearFormAfterCreate();
+            showResult(`Quote #${quote.id} created successfully. Status: draft.`);
+        } catch(e) {
+            alert(e.message);
+        }
+    }
+
+    function clearFormAfterCreate() {
+        lineItems = [];
+        renderLineItemsUI();
+        document.getElementById("vin").value = "";
+        document.getElementById("licensePlate").value = "";
+        document.getElementById("odometer").value = "";
+        document.getElementById("year").value = "";
+        document.getElementById("make").value = "";
+        document.getElementById("model").value = "";
+        document.getElementById("color").value = "";
+        document.getElementById("vinStatus").innerHTML = "";
+        document.getElementById("customerSelect").value = "";
+        document.getElementById("custName").value = "";
+        document.getElementById("custPhone").value = "";
+        document.getElementById("custEmail").value = "";
+        document.getElementById("custAddress").value = "";
+        document.getElementById("customerNotes").value = "";
+        clearSignature();
+        if (lineItems.length === 0) {
+            lineItems.push({ description: "", quantity: 1, unitPrice: 0, cost: 0, taxable: true });
+            renderLineItemsUI();
+        }
+    }
+
+    function showResult(msg) {
+        const resultDiv = document.getElementById("resultDisplay");
+        resultDiv.innerHTML = `<div class="alert alert-success">${msg}</div>`;
+        document.getElementById("resultArea").style.display = "block";
+        setTimeout(() => document.getElementById("resultArea").style.display = "none", 5000);
+    }
+
+    // Work Order & Invoice creation modals (unchanged)
+    function showWorkOrderModal() {
+        const quotes = db.quotes.filter(q => q.status === 'draft');
+        const select = document.getElementById("quoteForWorkOrder");
+        select.innerHTML = '<option value="">-- Select a quote --</option>';
+        quotes.forEach(q => {
+            const vehicle = db.vehicles.find(v => v.id == q.vehicleId);
+            const cust = vehicle ? db.customers.find(c => c.id == vehicle.customerId) : null;
+            select.innerHTML += `<option value="${q.id}">Quote #${q.id} - ${cust ? cust.name : '?'} - $${q.total.toFixed(2)}</option>`;
+        });
+        if (quotes.length === 0) { alert("No draft quotes available."); return; }
+        new bootstrap.Modal(document.getElementById("workOrderModal")).show();
+    }
+
+    function createWorkOrderFromSelected() {
+        const quoteId = document.getElementById("quoteForWorkOrder").value;
+        if (!quoteId) { alert("Select a quote."); return; }
+        const quote = db.quotes.find(q => q.id == parseInt(quoteId));
+        if (!quote || quote.status !== 'draft') return;
+        quote.status = 'approved';
+        const wo = { id: db.nextId.workOrder++, quoteId: quote.id, status: "pending", startedAt: null, completedAt: null, notes: "" };
+        db.workOrders.push(wo);
+        saveData();
+        bootstrap.Modal.getInstance(document.getElementById("workOrderModal")).hide();
+        showResult(`Work Order #${wo.id} created from Quote #${quote.id}.`);
+    }
+
+    function showInvoiceModal() {
+        const wos = db.workOrders.filter(wo => wo.status === 'pending');
+        const select = document.getElementById("workOrderForInvoice");
+        select.innerHTML = '<option value="">-- Select a work order --</option>';
+        wos.forEach(wo => {
+            const quote = db.quotes.find(q => q.id == wo.quoteId);
+            const vehicle = quote ? db.vehicles.find(v => v.id == quote.vehicleId) : null;
+            const cust = vehicle ? db.customers.find(c => c.id == vehicle.customerId) : null;
+            select.innerHTML += `<option value="${wo.id}">WO #${wo.id} - Quote #${wo.quoteId} - ${cust ? cust.name : '?'} - $${quote.total.toFixed(2)}</option>`;
+        });
+        if (wos.length === 0) { alert("No pending work orders."); return; }
+        new bootstrap.Modal(document.getElementById("invoiceModal")).show();
+    }
+
+    function createInvoiceFromSelected() {
+        const woId = document.getElementById("workOrderForInvoice").value;
+        if (!woId) { alert("Select a work order."); return; }
+        const wo = db.workOrders.find(w => w.id == parseInt(woId));
+        if (!wo || wo.status !== 'pending') return;
+        wo.status = 'completed';
+        wo.completedAt = new Date().toISOString();
+        const quote = db.quotes.find(q => q.id == wo.quoteId);
+        const invoice = {
+            id: db.nextId.invoice++,
+            workOrderId: wo.id,
+            issuedAt: new Date().toISOString(),
+            paid: false,
+            paymentMethod: "",
+            taxableSubtotal: quote.taxableSubtotal,
+            nonTaxableSubtotal: quote.nonTaxableSubtotal,
+            tax: quote.tax,
+            total: quote.total
+        };
+        db.invoices.push(invoice);
+        saveData();
+        bootstrap.Modal.getInstance(document.getElementById("invoiceModal")).hide();
+        showResult(`Invoice #${invoice.id} created from Work Order #${wo.id}.`);
+    }
+
+    // ---------- Print/PDF helpers (unchanged) ----------
+    function getCompanyHeader() {
+        const c = db.company;
+        return `
+            <div style="text-align:center; margin-bottom:20px;">
+                ${c.logoDataUrl ? `<img src="${c.logoDataUrl}" style="max-height:80px;">` : ''}
+                <h2>${c.name}</h2>
+                <div style="font-size:10px; margin-top:5px;">Precision Diagnostics & Programming, Domestic, Foreign</div>
+                <p>${c.address}<br>Phone: ${c.phone}<br>Email: ${c.email}</p>
+            </div>
+        `;
+    }
+
+    function getQuoteHTML(quoteId) {
+        const quote = db.quotes.find(q => q.id == quoteId);
+        if (!quote) return "";
+        const vehicle = db.vehicles.find(v => v.id == quote.vehicleId);
+        const customer = vehicle ? db.customers.find(c => c.id == vehicle.customerId) : null;
+        const lineItems = quote.lineItems;
+        const notesHtml = quote.notes ? `<div><strong>Customer Notes:</strong><br>${escapeHtml(quote.notes)}</div>` : '';
+        const signatureHtml = quote.signatureDataUrl ? `<div><strong>Customer Signature:</strong><br><img src="${quote.signatureDataUrl}" style="max-width:200px; max-height:80px; border:1px solid #ccc;"></div>` : '';
+        return `
+            <div class="print-doc">
+                ${getCompanyHeader()}
+                <h3>QUOTE</h3>
+                <p><strong>Quote #:</strong> ${quote.id}<br><strong>Date:</strong> ${new Date(quote.createdAt).toLocaleString()}</p>
+                <p><strong>Customer:</strong> ${customer ? customer.name : 'N/A'}<br>${customer ? customer.address : ''}<br>${customer ? customer.phone : ''}</p>
+                <p><strong>Vehicle:</strong> ${vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : ''}<br>VIN: ${vehicle ? vehicle.vin : ''}<br>Odometer: ${vehicle ? vehicle.odometer : ''}</p>
+                <table><thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Taxable</th><th>Total</th></tr></thead><tbody>
+                ${lineItems.map(item => `<tr><td>${escapeHtml(item.description)}</td><td>${item.quantity}</td><td>$${item.unitPrice.toFixed(2)}</td><td>${item.taxable !== false ? 'Yes' : 'No'}</td><td>$${(item.quantity * item.unitPrice).toFixed(2)}</td></tr>`).join('')}
+                </tbody></table>
+                <div style="text-align:right; margin-top:20px;">
+                    <p>Taxable Subtotal: $${quote.taxableSubtotal.toFixed(2)}</p>
+                    <p>Non‑Taxable Subtotal: $${quote.nonTaxableSubtotal.toFixed(2)}</p>
+                    <p>Tax (${db.company.taxRate}%): $${quote.tax.toFixed(2)}</p>
+                    <p class="total"><strong>Total: $${quote.total.toFixed(2)}</strong></p>
+                </div>
+                ${notesHtml}
+                ${signatureHtml}
+                <div style="margin-top:30px; text-align:center;">Thank you for your business!</div>
+            </div>
+        `;
+    }
+
+    function getWorkOrderHTML(woId) {
+        const wo = db.workOrders.find(w => w.id == woId);
+        if (!wo) return "";
+        const quote = db.quotes.find(q => q.id == wo.quoteId);
+        const vehicle = quote ? db.vehicles.find(v => v.id == quote.vehicleId) : null;
+        const customer = vehicle ? db.customers.find(c => c.id == vehicle.customerId) : null;
+        const lineItems = quote.lineItems;
+        const notesHtml = quote.notes ? `<div><strong>Customer Notes:</strong><br>${escapeHtml(quote.notes)}</div>` : '';
+        return `
+            <div class="print-doc">
+                ${getCompanyHeader()}
+                <h3>WORK ORDER</h3>
+                <p><strong>Work Order #:</strong> ${wo.id}<br><strong>Quote #:</strong> ${wo.quoteId}<br><strong>Status:</strong> ${wo.status}<br><strong>Started:</strong> ${wo.startedAt ? new Date(wo.startedAt).toLocaleString() : 'Not started'}<br><strong>Completed:</strong> ${wo.completedAt ? new Date(wo.completedAt).toLocaleString() : 'Not completed'}</p>
+                <p><strong>Customer:</strong> ${customer ? customer.name : 'N/A'}<br>${customer ? customer.address : ''}<br>${customer ? customer.phone : ''}</p>
+                <p><strong>Vehicle:</strong> ${vehicle ? `${vehicle.year} ${vehicle.make} ${vehicle.model}` : ''}<br>VIN: ${vehicle ? vehicle.vin : ''}<br>Odometer: ${vehicle ? vehicle.odometer : ''}</p>
+                <table><thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Taxable</th><th>Total</th></tr></thead><tbody>
+                ${lineItems.map(item => `<tr><td>${escapeHtml(item.description)}</td><td>${item.quantity}</td><td>$${item.unitPrice.toFixed(2)}</td><td>${item.taxable !== false ? 'Yes' : 'No'}</td><td>$${(item.quantity * item.unitPrice).toFixed(2)}</td></tr>`).join('')}
+                </tbody></table>
+                <div style="text-align:right; margin-top:20px;">
+                    <p>Taxable Subtotal: $${quote.taxableSubtotal.toFixed(2)}</p>
+                    <p>Non‑Taxable Subtotal: $${quote.nonTaxableSubtotal.toFixed(2)}</p>
+                    <p>Tax (${db.company.taxRate}%): $${quote.tax.toFixed(2)}</p>
+                    <p class="total"><strong>Total: $${quote.total.toFixed(2)}</strong></p>
+                </div>
+                ${notesHtml}
+                <div style="margin-top:30px; text-align:center;">Authorized Signature: ________________________</div>
+            </div>
+        `;
+    }
+
+    function getInvoiceHTML(invoiceId) {
+        const inv = db.invoices.find(i => i.id == invoiceId);
+        if (!inv) return "";
+        const wo = db.workOrders.find(w => w.id == inv.workOrderId);
+        const quote = db.quotes.find(q => q.id == wo.quoteId);
+        const vehicle = db.vehicles.find(v => v.id == quote.vehicleId);
+        const customer = db.customers.find(c => c.id == vehicle.customerId);
+        const lineItems = quote.lineItems;
+        const notesHtml = quote.notes ? `<div><strong>Customer Notes:</strong><br>${escapeHtml(quote.notes)}</div>` : '';
+        const signatureHtml = quote.signatureDataUrl ? `<div><strong>Customer Signature:</strong><br><img src="${quote.signatureDataUrl}" style="max-width:200px; max-height:80px; border:1px solid #ccc;"></div>` : '';
+        return `
+            <div class="print-doc">
+                ${getCompanyHeader()}
+                <h3>INVOICE</h3>
+                <p><strong>Invoice #:</strong> ${inv.id}<br><strong>Date:</strong> ${new Date(inv.issuedAt).toLocaleString()}</p>
+                <p><strong>Customer:</strong> ${customer.name}<br>${customer.address}<br>${customer.phone}</p>
+                <p><strong>Vehicle:</strong> ${vehicle.year} ${vehicle.make} ${vehicle.model}<br>VIN: ${vehicle.vin}<br>Odometer: ${vehicle.odometer}</p>
+                <table><thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Taxable</th><th>Total</th></tr></thead><tbody>
+                ${lineItems.map(item => `<tr><td>${escapeHtml(item.description)}</td><td>${item.quantity}</td><td>$${item.unitPrice.toFixed(2)}</td><td>${item.taxable !== false ? 'Yes' : 'No'}</td><td>$${(item.quantity * item.unitPrice).toFixed(2)}</td></tr>`).join('')}
+                </tbody></table>
+                <div style="text-align:right; margin-top:20px;">
+                    <p>Taxable Subtotal: $${inv.taxableSubtotal.toFixed(2)}</p>
+                    <p>Non‑Taxable Subtotal: $${inv.nonTaxableSubtotal.toFixed(2)}</p>
+                    <p>Tax (${db.company.taxRate}%): $${inv.tax.toFixed(2)}</p>
+                    <p class="total"><strong>Total: $${inv.total.toFixed(2)}</strong></p>
+                </div>
+                ${notesHtml}
+                ${signatureHtml}
+                <div style="margin-top:30px; text-align:center;">Thank you for your business!</div>
+            </div>
+        `;
+    }
+
+    function printQuote(quoteId) { openPrintWindow(getQuoteHTML(quoteId), `Quote_${quoteId}`); }
+    function printWorkOrder(woId) { openPrintWindow(getWorkOrderHTML(woId), `WorkOrder_${woId}`); }
+    function printInvoice(invId) { openPrintWindow(getInvoiceHTML(invId), `Invoice_${invId}`); }
+    function printQuoteAsPDF(quoteId) { printQuote(quoteId); }
+    function printWorkOrderAsPDF(woId) { printWorkOrder(woId); }
+    function printInvoiceAsPDF(invId) { printInvoice(invId); }
+
+    function openPrintWindow(html, title) {
+        const win = window.open('', '_blank');
+        win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;margin:2cm;} .print-doc{max-width:800px;margin:auto;}</style></head><body>${html}<script>window.print();<\/script></body></html>`);
+        win.document.close();
+    }
+
+    // Edit functions (simplified but functional – same as earlier, but mobile modal will adapt)
+    let editQuoteId = null;
+    function editQuote(id) {
+        editQuoteId = id;
+        const quote = db.quotes.find(q => q.id == id);
+        if (!quote) return;
+        const modalBody = document.getElementById("editQuoteBody");
+        modalBody.innerHTML = `
+            <div class="mb-3"><label>Notes</label><textarea id="editQuoteNotes" class="form-control" rows="2">${escapeHtml(quote.notes)}</textarea></div>
+            <div class="mb-3"><label>Line Items</label><div id="editQuoteLineItems"></div><button class="btn btn-sm btn-secondary" onclick="addEditQuoteLine()">+ Add Line</button></div>
+            <div class="alert alert-secondary mt-2"><strong>Total:</strong> $<span id="editQuoteTotal">0.00</span></div>
+        `;
+        window.editQuoteLineItems = quote.lineItems.map(item => ({ ...item }));
+        renderEditQuoteLines();
+        new bootstrap.Modal(document.getElementById("editQuoteModal")).show();
+    }
+    function renderEditQuoteLines() {
+        const container = document.getElementById("editQuoteLineItems");
+        if (!container) return;
+        container.innerHTML = "";
+        window.editQuoteLineItems.forEach((item, idx) => {
+            const row = document.createElement("div");
+            row.className = "mb-2 p-2 border rounded";
+            row.innerHTML = `
+                <div class="row g-2">
+                    <div class="col-12"><input class="form-control" value="${escapeHtml(item.description)}" onchange="updateEditQuoteLine(${idx}, 'desc', this.value)"></div>
+                    <div class="col-6"><input type="number" class="form-control" value="${item.quantity}" onchange="updateEditQuoteLine(${idx}, 'qty', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" value="${item.unitPrice}" onchange="updateEditQuoteLine(${idx}, 'price', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" value="${item.cost}" onchange="updateEditQuoteLine(${idx}, 'cost', this.value)"></div>
+                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" ${item.taxable !== false ? 'checked' : ''} onchange="updateEditQuoteLine(${idx}, 'taxable', this.checked)"><label>Taxable</label></div></div>
+                    <div class="col-2"><button class="btn btn-sm btn-danger w-100" onclick="removeEditQuoteLine(${idx})">✖</button></div>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+        updateEditQuoteTotal();
+    }
+    function addEditQuoteLine() { window.editQuoteLineItems.push({ description: "", quantity: 1, unitPrice: 0, cost: 0, taxable: true }); renderEditQuoteLines(); }
+    function updateEditQuoteLine(idx, field, val) {
+        if (field === 'desc') window.editQuoteLineItems[idx].description = val;
+        else if (field === 'qty') window.editQuoteLineItems[idx].quantity = parseFloat(val) || 0;
+        else if (field === 'price') window.editQuoteLineItems[idx].unitPrice = parseFloat(val) || 0;
+        else if (field === 'cost') window.editQuoteLineItems[idx].cost = parseFloat(val) || 0;
+        else if (field === 'taxable') window.editQuoteLineItems[idx].taxable = val;
+        updateEditQuoteTotal();
+    }
+    function removeEditQuoteLine(idx) { window.editQuoteLineItems.splice(idx,1); renderEditQuoteLines(); }
+    function updateEditQuoteTotal() {
+        let sub = 0;
+        for (let item of window.editQuoteLineItems) sub += item.quantity * item.unitPrice;
+        document.getElementById("editQuoteTotal").innerText = sub.toFixed(2);
+    }
+    document.getElementById("saveQuoteEditBtn").addEventListener("click", () => {
+        if (!editQuoteId) return;
+        const quote = db.quotes.find(q => q.id == editQuoteId);
+        if (quote) {
+            quote.notes = document.getElementById("editQuoteNotes").value;
+            quote.lineItems = window.editQuoteLineItems.filter(i => i.description.trim() !== "" && i.quantity > 0 && i.unitPrice > 0);
+            let taxableSubtotal=0, nonTaxableSubtotal=0;
+            for (let item of quote.lineItems) {
+                const lineTotal = item.quantity * item.unitPrice;
+                if (item.taxable !== false) taxableSubtotal += lineTotal;
+                else nonTaxableSubtotal += lineTotal;
+            }
+            const tax = taxableSubtotal * (db.company.taxRate / 100);
+            quote.taxableSubtotal = taxableSubtotal;
+            quote.nonTaxableSubtotal = nonTaxableSubtotal;
+            quote.tax = tax;
+            quote.total = taxableSubtotal + nonTaxableSubtotal + tax;
+            saveData();
+            bootstrap.Modal.getInstance(document.getElementById("editQuoteModal")).hide();
+            showResult(`Quote #${quote.id} updated.`);
+        }
+    });
+
+    // Work order edit
+    let editWorkOrderId = null;
+    function editWorkOrder(id) {
+        const wo = db.workOrders.find(w => w.id == id);
+        if (!wo) return;
+        editWorkOrderId = id;
+        document.getElementById("editWorkOrderBody").innerHTML = `
+            <div class="mb-3"><label>Status</label><select id="editWOStatus" class="form-select"><option value="pending" ${wo.status==='pending'?'selected':''}>Pending</option><option value="completed" ${wo.status==='completed'?'selected':''}>Completed</option></select></div>
+            <div class="mb-3"><label>Notes</label><textarea id="editWONotes" class="form-control">${escapeHtml(wo.notes)}</textarea></div>
+        `;
+        new bootstrap.Modal(document.getElementById("editWorkOrderModal")).show();
+    }
+    document.getElementById("saveWorkOrderEditBtn").addEventListener("click", () => {
+        if (!editWorkOrderId) return;
+        const wo = db.workOrders.find(w => w.id == editWorkOrderId);
+        if (wo) {
+            wo.status = document.getElementById("editWOStatus").value;
+            wo.notes = document.getElementById("editWONotes").value;
+            if (wo.status === 'completed' && !wo.completedAt) wo.completedAt = new Date().toISOString();
+            saveData();
+            bootstrap.Modal.getInstance(document.getElementById("editWorkOrderModal")).hide();
+            showResult(`Work Order #${wo.id} updated.`);
+        }
+    });
+
+    // Invoice edit (same as before, simplified)
+    let editInvoiceId = null;
+    function editInvoice(id) {
+        editInvoiceId = id;
+        const inv = db.invoices.find(i => i.id == id);
+        const wo = db.workOrders.find(w => w.id == inv.workOrderId);
+        const quote = db.quotes.find(q => q.id == wo.quoteId);
+        const modalBody = document.getElementById("editInvoiceBody");
+        modalBody.innerHTML = `
+            <div class="mb-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="editInvPaid" ${inv.paid ? 'checked' : ''}><label>Mark as Paid</label></div></div>
+            <div id="editInvPaymentDiv" style="${inv.paid ? '' : 'display:none'}"><label>Payment Method</label><input type="text" id="editInvPaymentMethod" class="form-control" value="${inv.paymentMethod || ''}"></div>
+            <div class="mb-3"><label>Notes</label><textarea id="editInvNotes" class="form-control">${escapeHtml(quote.notes)}</textarea></div>
+            <div class="mb-3"><label>Line Items</label><div id="editInvLineItems"></div><button class="btn btn-sm btn-secondary" onclick="addEditInvLine()">+ Add Line</button></div>
+            <div class="alert alert-secondary mt-2"><strong>Total:</strong> $<span id="editInvTotal">0.00</span></div>
+        `;
+        window.editInvLineItems = quote.lineItems.map(item => ({ ...item }));
+        renderEditInvLines();
+        const paidCheck = document.getElementById("editInvPaid");
+        const payDiv = document.getElementById("editInvPaymentDiv");
+        paidCheck.addEventListener("change", () => { payDiv.style.display = paidCheck.checked ? "block" : "none"; });
+        new bootstrap.Modal(document.getElementById("editInvoiceModal")).show();
+    }
+    function renderEditInvLines() {
+        const container = document.getElementById("editInvLineItems");
+        if (!container) return;
+        container.innerHTML = "";
+        window.editInvLineItems.forEach((item, idx) => {
+            const row = document.createElement("div");
+            row.className = "mb-2 p-2 border rounded";
+            row.innerHTML = `
+                <div class="row g-2">
+                    <div class="col-12"><input class="form-control" value="${escapeHtml(item.description)}" onchange="updateEditInvLine(${idx}, 'desc', this.value)"></div>
+                    <div class="col-6"><input type="number" class="form-control" value="${item.quantity}" onchange="updateEditInvLine(${idx}, 'qty', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" value="${item.unitPrice}" onchange="updateEditInvLine(${idx}, 'price', this.value)"></div>
+                    <div class="col-6"><input type="number" step="0.01" class="form-control" value="${item.cost}" onchange="updateEditInvLine(${idx}, 'cost', this.value)"></div>
+                    <div class="col-4"><div class="form-check"><input class="form-check-input" type="checkbox" ${item.taxable !== false ? 'checked' : ''} onchange="updateEditInvLine(${idx}, 'taxable', this.checked)"><label>Taxable</label></div></div>
+                    <div class="col-2"><button class="btn btn-sm btn-danger w-100" onclick="removeEditInvLine(${idx})">✖</button></div>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+        updateEditInvTotal();
+    }
+    function addEditInvLine() { window.editInvLineItems.push({ description: "", quantity: 1, unitPrice: 0, cost: 0, taxable: true }); renderEditInvLines(); }
+    function updateEditInvLine(idx, field, val) {
+        if (field === 'desc') window.editInvLineItems[idx].description = val;
+        else if (field === 'qty') window.editInvLineItems[idx].quantity = parseFloat(val) || 0;
+        else if (field === 'price') window.editInvLineItems[idx].unitPrice = parseFloat(val) || 0;
+        else if (field === 'cost') window.editInvLineItems[idx].cost = parseFloat(val) || 0;
+        else if (field === 'taxable') window.editInvLineItems[idx].taxable = val;
+        updateEditInvTotal();
+    }
+    function removeEditInvLine(idx) { window.editInvLineItems.splice(idx,1); renderEditInvLines(); }
+    function updateEditInvTotal() {
+        let sub = 0;
+        for (let item of window.editInvLineItems) sub += item.quantity * item.unitPrice;
+        document.getElementById("editInvTotal").innerText = sub.toFixed(2);
+    }
+    document.getElementById("saveInvoiceEditBtn").addEventListener("click", () => {
+        if (!editInvoiceId) return;
+        const inv = db.invoices.find(i => i.id == editInvoiceId);
+        const wo = db.workOrders.find(w => w.id == inv.workOrderId);
+        const quote = db.quotes.find(q => q.id == wo.quoteId);
+        quote.notes = document.getElementById("editInvNotes").value;
+        quote.lineItems = window.editInvLineItems.filter(i => i.description.trim() !== "" && i.quantity > 0 && i.unitPrice > 0);
+        let taxableSubtotal=0, nonTaxableSubtotal=0;
+        for (let item of quote.lineItems) {
+            const lineTotal = item.quantity * item.unitPrice;
+            if (item.taxable !== false) taxableSubtotal += lineTotal;
+            else nonTaxableSubtotal += lineTotal;
+        }
+        const tax = taxableSubtotal * (db.company.taxRate / 100);
+        quote.taxableSubtotal = taxableSubtotal;
+        quote.nonTaxableSubtotal = nonTaxableSubtotal;
+        quote.tax = tax;
+        quote.total = taxableSubtotal + nonTaxableSubtotal + tax;
+        inv.taxableSubtotal = taxableSubtotal;
+        inv.nonTaxableSubtotal = nonTaxableSubtotal;
+        inv.tax = tax;
+        inv.total = quote.total;
+        const newPaid = document.getElementById("editInvPaid").checked;
+        const paymentMethod = document.getElementById("editInvPaymentMethod").value;
+        if (newPaid && !inv.paid) {
+            inv.paid = true;
+            inv.paymentMethod = paymentMethod;
+            inv.paymentDate = new Date().toISOString();
+            db.transactions.push({ id: db.nextId.transaction++, date: new Date().toISOString(), description: `Invoice #${inv.id} payment`, amount: inv.total, type: "revenue", invoiceId: inv.id });
+            for (let item of quote.lineItems) if (item.cost) db.transactions.push({ id: db.nextId.transaction++, date: new Date().toISOString(), description: `COGS: ${item.description}`, amount: item.cost * item.quantity, type: "cogs", invoiceId: inv.id });
+        } else if (!newPaid && inv.paid) {
+            db.transactions = db.transactions.filter(t => t.invoiceId != inv.id);
+            inv.paid = false;
+            inv.paymentMethod = "";
+            inv.paymentDate = null;
+        } else if (newPaid && inv.paid && paymentMethod !== inv.paymentMethod) {
+            inv.paymentMethod = paymentMethod;
+        }
+        saveData();
+        bootstrap.Modal.getInstance(document.getElementById("editInvoiceModal")).hide();
+        showResult(`Invoice #${inv.id} updated.`);
+    });
+
+    // Render recent documents (unchanged)
+    function renderRecentDocuments() {
+        const qDiv = document.getElementById("quotes");
+        if (qDiv) {
+            const quotes = [...db.quotes].sort((a,b)=>b.id - a.id);
+            qDiv.innerHTML = quotes.length ? `<div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th>Date</th><th>Vehicle</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>${quotes.map(q=>{
+                const v = db.vehicles.find(v=>v.id==q.vehicleId);
+                const c = v ? db.customers.find(c=>c.id==v.customerId) : null;
+                return `<tr><td>${q.id}</td><td>${new Date(q.createdAt).toLocaleDateString()}</td><td>${v?`${v.year} ${v.make} ${v.model}`:'?'}<br><small>${c?c.name:''}</small></td><td>$${q.total.toFixed(2)}</td><td>${q.status}</td><td><button class="btn btn-sm btn-primary" onclick="editQuote(${q.id})">Edit</button> <button class="btn btn-sm btn-secondary" onclick="printQuote(${q.id})">Print</button> <button class="btn btn-sm btn-info" onclick="printQuoteAsPDF(${q.id})">PDF</button> ${q.status==='draft'?`<button class="btn btn-sm btn-success" onclick="createWorkOrderFromQuoteId(${q.id})">Create WO</button>`:''}</td></tr>`;
+            }).join('')}</tbody></table></div>` : "<p class='text-muted'>No quotes yet.</p>";
+        }
+        const woDiv = document.getElementById("workorders");
+        if (woDiv) {
+            const wos = [...db.workOrders].sort((a,b)=>b.id - a.id);
+            woDiv.innerHTML = wos.length ? `<div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th>Quote #</th><th>Status</th><th>Actions</th></tr></thead><tbody>${wos.map(wo=>`<tr><td>${wo.id}</td><td>${wo.quoteId}</td><td>${wo.status}</td><td><button class="btn btn-sm btn-primary" onclick="editWorkOrder(${wo.id})">Edit</button> <button class="btn btn-sm btn-secondary" onclick="printWorkOrder(${wo.id})">Print</button> <button class="btn btn-sm btn-info" onclick="printWorkOrderAsPDF(${wo.id})">PDF</button> ${wo.status==='pending'?`<button class="btn btn-sm btn-success" onclick="createInvoiceFromWorkOrderId(${wo.id})">Create Invoice</button>`:''}</td></tr>`).join('')}</tbody></table></div>` : "<p class='text-muted'>No work orders yet.</p>";
+        }
+        const invDiv = document.getElementById("invoices");
+        if (invDiv) {
+            const invs = [...db.invoices].sort((a,b)=>b.id - a.id);
+            invDiv.innerHTML = invs.length ? `<div class="table-responsive"><table class="table table-sm"><thead><tr><th>#</th><th>Date</th><th>Work Order</th><th>Total</th><th>Paid</th><th>Actions</th></tr></thead><tbody>${invs.map(inv=>`<tr><td>${inv.id}</td><td>${new Date(inv.issuedAt).toLocaleDateString()}</td><td>${inv.workOrderId}</td><td>$${inv.total.toFixed(2)}</td><td>${inv.paid?'Yes':'No'}</td><td><button class="btn btn-sm btn-primary" onclick="editInvoice(${inv.id})">Edit</button> <button class="btn btn-sm btn-secondary" onclick="printInvoice(${inv.id})">Print</button> <button class="btn btn-sm btn-info" onclick="printInvoiceAsPDF(${inv.id})">PDF</button></td></tr>`).join('')}</tbody></table></div>` : "<p class='text-muted'>No invoices yet.</p>";
+        }
+    }
+
+    function createWorkOrderFromQuoteId(quoteId) {
+        const quote = db.quotes.find(q => q.id == quoteId);
+        if (quote && quote.status === 'draft') {
+            quote.status = 'approved';
+            const wo = { id: db.nextId.workOrder++, quoteId: quote.id, status: "pending", startedAt: null, completedAt: null, notes: "" };
+            db.workOrders.push(wo);
+            saveData();
+            alert(`Work Order #${wo.id} created.`);
+        }
+    }
+
+    function createInvoiceFromWorkOrderId(woId) {
+        const wo = db.workOrders.find(w => w.id == woId);
+        if (wo && wo.status === 'pending') {
+            wo.status = 'completed';
+            wo.completedAt = new Date().toISOString();
+            const quote = db.quotes.find(q => q.id == wo.quoteId);
+            const inv = {
+                id: db.nextId.invoice++,
+                workOrderId: wo.id,
+                issuedAt: new Date().toISOString(),
+                paid: false,
+                paymentMethod: "",
+                taxableSubtotal: quote.taxableSubtotal,
+                nonTaxableSubtotal: quote.nonTaxableSubtotal,
+                tax: quote.tax,
+                total: quote.total
+            };
+            db.invoices.push(inv);
+            saveData();
+            alert(`Invoice #${inv.id} created.`);
+        }
+    }
+
+    function resetAllData() {
+        if (confirm("Delete ALL data? This cannot be undone.")) {
+            localStorage.removeItem("autoscan_final");
+            location.reload();
+        }
+    }
+
+    function escapeHtml(str) { return String(str).replace(/[&<>]/g, function(m){if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+
+    // Event listeners
+    document.getElementById("decodeVinBtn").addEventListener("click", decodeVinButton);
+    document.getElementById("settingsForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        db.company.name = document.getElementById("companyName").value;
+        db.company.address = document.getElementById("companyAddress").value;
+        db.company.phone = document.getElementById("companyPhone").value;
+        db.company.email = document.getElementById("companyEmail").value;
+        db.company.taxRate = parseFloat(document.getElementById("companyTaxRate").value);
+        const logoFile = document.getElementById("logoUpload").files[0];
+        if (logoFile) {
+            const reader = new FileReader();
+            reader.onload = (ev) => { db.company.logoDataUrl = ev.target.result; saveData(); updateCompanyUI(); };
+            reader.readAsDataURL(logoFile);
+        } else {
+            saveData();
+            updateCompanyUI();
+        }
+        alert("Settings saved.");
+    });
+
+    loadData();
+    if (lineItems.length === 0) {
+        lineItems.push({ description: "", quantity: 1, unitPrice: 0, cost: 0, taxable: true });
+        renderLineItemsUI();
+    }
+    setupVinAutoDecode();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
